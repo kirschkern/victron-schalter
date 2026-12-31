@@ -31,7 +31,7 @@ $manifestPath = Join-Path $stage 'AndroidManifest.xml'
 $manifest.DocumentElement.SetAttribute('package', 'local.victronschalter')
 $manifest.Save($manifestPath)
 Invoke-BuildTool $aapt @('compile', '--dir', (Join-Path $src 'res'), '-o', $res)
-Invoke-BuildTool $aapt @('link', '-I', $PlatformJar, '--manifest', $manifestPath, '--min-sdk-version', '31', '--target-sdk-version', '34', '--version-code', '30', '--version-name', '0.30', '--java', $generated, '-o', $unsigned, $res)
+Invoke-BuildTool $aapt @('link', '-I', $PlatformJar, '--manifest', $manifestPath, '--min-sdk-version', '31', '--target-sdk-version', '34', '--version-code', '31', '--version-name', '0.31', '--java', $generated, '-o', $unsigned, $res)
 
 $javaFiles = @(Get-ChildItem -LiteralPath (Join-Path $src 'java'), $generated -Recurse -Filter '*.java' | ForEach-Object FullName)
 Invoke-BuildTool (Join-Path $jdkBin 'javac.exe') (@('--release', '17', '-encoding', 'UTF-8', '-classpath', $PlatformJar, '-d', $classes) + $javaFiles)
