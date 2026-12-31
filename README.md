@@ -1,6 +1,8 @@
 # Inverter-Schalter
 
-Mit der App schaltest du den Wechselrichter **Victron Phoenix 12/800 VE.Direct** per Bluetooth ein und aus. Du kannst ihn per Timer abschalten oder tägliche Schaltzeiten festlegen. Mit passenden Victron-Geräten zeigt die App auch den Batterieladestand, die aktuelle Solarleistung und den Solarertrag der letzten 30 Tage.
+Der Inverter-Schalter ist dafür gedacht, den **Victron Phoenix 12/800 VE.Direct** mit einem Klick ein- oder auszuschalten, sobald er in Bluetooth-Reichweite ist. So sparst du dir den langsamen Start von VictronConnect und die vielen Klicks bis zum Schalter.
+
+Du kannst den Wechselrichter auch per Timer abschalten oder tägliche Schaltzeiten festlegen. Mit passenden Victron-Geräten zeigt die App den Batterieladestand, die aktuelle Solarleistung und den Solarertrag der letzten 30 Tage.
 
 <img src="docs/screenshot-android.png" alt="Android-App mit Inverter-Schalter, Batterieladestand, Timer und Solarertrag" width="300">
 
