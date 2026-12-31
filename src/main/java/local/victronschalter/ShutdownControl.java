@@ -5,8 +5,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.Settings;
+import android.text.Editable;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -20,6 +22,8 @@ import android.widget.Toast;
 import java.util.Locale;
 
 final class ShutdownControl extends LinearLayout {
+    private static final int MIN_MINUTES = 1;
+    private static final int MAX_MINUTES = 1000;
     private static final int STEP_MINUTES = 5;
     private static final long TEN_MINUTES = 10 * 60_000L;
     private final MainActivity activity;
@@ -27,6 +31,7 @@ final class ShutdownControl extends LinearLayout {
     private final ImageButton delete;
     private final LinearLayout editor;
     private final EditText minutes;
+    private final TextView inputNotice;
     private int selectedMinutes = STEP_MINUTES;
     private final Runnable tick = this::refresh;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (prefs, key) -> {
@@ -41,9 +46,9 @@ final class ShutdownControl extends LinearLayout {
         setPadding(0, activity.dp(4), 0, activity.dp(8));
 
         LinearLayout actions = new LinearLayout(activity);
-        actions.setGravity(Gravity.CENTER);
+        actions.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         toggle = button("Timer", this::toggleEditor);
-        actions.addView(toggle, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        actions.addView(toggle, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         delete = new ImageButton(activity, null, android.R.attr.borderlessButtonStyle);
         delete.setImageResource(R.drawable.ic_delete);
         delete.setScaleType(ImageView.ScaleType.CENTER);
@@ -54,7 +59,7 @@ final class ShutdownControl extends LinearLayout {
         actions.addView(delete, new LayoutParams(activity.dp(48), activity.dp(48)));
         addView(actions, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        // Direkte Eingabe und Auswahl in Fünferschritten.
+        // Freie Minuteneingabe; nur die Tasten ändern den Wert in Fünferschritten.
         editor = new LinearLayout(activity);
         editor.setOrientation(VERTICAL);
         editor.setVisibility(GONE);
@@ -88,6 +93,26 @@ final class ShutdownControl extends LinearLayout {
         confirmation.addView(button("Abbrechen", this::closeEditor));
         confirmation.addView(button("OK", this::confirm));
         editor.addView(confirmation);
+
+        // Der Hinweis steht unter den Tasten und verschwindet bei der nächsten Eingabe.
+        inputNotice = new TextView(activity);
+        inputNotice.setGravity(Gravity.CENTER);
+        inputNotice.setTextColor(0xFFFFB4AB);
+        inputNotice.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        inputNotice.setVisibility(GONE);
+        editor.addView(inputNotice);
+        minutes.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+                inputNotice.setVisibility(GONE);
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {}
+        });
         addView(editor, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
 
@@ -108,7 +133,7 @@ final class ShutdownControl extends LinearLayout {
     void refresh() {
         removeCallbacks(tick);
         long at = TimerSchedule.shutdownAt(activity);
-        delete.setVisibility(at == 0 ? GONE : VISIBLE);
+        updateActions(at != 0);
         if (at == 0) {
             toggle.setText("Timer");
         } else if (!TimerSchedule.canSchedule(activity)) {
@@ -116,6 +141,18 @@ final class ShutdownControl extends LinearLayout {
         } else {
             showCountdown(at - System.currentTimeMillis());
         }
+    }
+
+    private void updateActions(boolean active) {
+        int visibility = active ? VISIBLE : GONE;
+        if (delete.getVisibility() == visibility) return;
+
+        // Im Ruhezustand steht nur der kompakte Button rechts. Der Countdown nutzt den freien Platz.
+        LayoutParams toggleLayout = (LayoutParams) toggle.getLayoutParams();
+        toggleLayout.width = active ? 0 : LayoutParams.WRAP_CONTENT;
+        toggleLayout.weight = active ? 1 : 0;
+        toggle.setLayoutParams(toggleLayout);
+        delete.setVisibility(visibility);
     }
 
     private void showCountdown(long remaining) {
@@ -153,7 +190,6 @@ final class ShutdownControl extends LinearLayout {
         }
 
         minutes.setText(String.valueOf(selectedMinutes));
-        minutes.setError(null);
         editor.setVisibility(VISIBLE);
     }
 
@@ -178,21 +214,25 @@ final class ShutdownControl extends LinearLayout {
 
     private void step(int increment) {
         int current = enteredMinutes();
-        long next = current - current % STEP_MINUTES + (long) increment;
-        if (increment < 0 && current % STEP_MINUTES != 0) next += STEP_MINUTES;
-        long maximum = Integer.MAX_VALUE - Integer.MAX_VALUE % STEP_MINUTES;
-        minutes.setText(String.valueOf(Math.max(STEP_MINUTES, Math.min(next, maximum))));
+        int next = (validDuration(current) ? current : selectedMinutes) + increment;
+        if (!validDuration(next)) return;
+
+        minutes.setText(String.valueOf(next));
         minutes.setSelection(minutes.length());
+    }
+
+    private static boolean validDuration(int duration) {
+        return duration >= MIN_MINUTES && duration <= MAX_MINUTES;
     }
 
     private void confirm() {
         int duration = enteredMinutes();
-        if (duration < STEP_MINUTES || duration % STEP_MINUTES != 0) {
-            minutes.setError("Gib 5, 10, 15 Minuten oder ein anderes Vielfaches von 5 ein.");
+        if (!validDuration(duration)) {
+            showInputNotice("Gib eine ganze Zahl von 1 bis 1000 ein.");
             return;
         }
         if (MainActivity.savedAdapter(activity) == null) {
-            Toast.makeText(activity, "Richte zuerst den Victron-Adapter ein.", Toast.LENGTH_LONG).show();
+            showInputNotice("Richte zuerst den Victron-Adapter ein.");
             return;
         }
         if (!TimerSchedule.scheduleShutdown(activity, duration)) {
@@ -206,5 +246,10 @@ final class ShutdownControl extends LinearLayout {
         }
         selectedMinutes = duration;
         closeEditor();
+    }
+
+    private void showInputNotice(String message) {
+        inputNotice.setText(message);
+        inputNotice.setVisibility(VISIBLE);
     }
 }
