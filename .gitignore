@@ -1,0 +1,11 @@
+/.build-kit/
+/build/
+/windows/output/
+/.gradle/
+/.idea/
+/local.properties
+/.codex-remote-attachments/
+*.apk
+*.apk.idsig
+*.jks
+*.keystore
