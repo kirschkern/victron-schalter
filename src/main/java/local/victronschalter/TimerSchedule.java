@@ -69,6 +69,18 @@ public final class TimerSchedule extends BroadcastReceiver {
         return false;
     }
 
+    static boolean cancelShutdown(Context context) {
+        long at = shutdownAt(context);
+        if (at == 0) return true;
+        if (at == runningShutdown) return false;
+
+        SharedPreferences prefs = preferences(context);
+        prefs.edit().remove(SHUTDOWN_AT).apply();
+        // Ein früherer täglicher Termin behält seinen bereits geplanten Alarm.
+        if (prefs.getLong(PLANNED_AT, -1) == at) reschedule(context);
+        return true;
+    }
+
     static void finishShutdown(Context context, long at) {
         if (at == 0) return;
         if (runningShutdown == at) runningShutdown = 0;

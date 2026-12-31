@@ -8,7 +8,8 @@
 - Oben links öffnet ein weißes Zahnrad die Einstellungen. Oben rechts schließt ein weißes X das App-Fenster. Beide Schaltflächen zeigen nur das Symbol.
 - Die App zeigt den heutigen Solarertrag und die aktuelle Solarleistung vom MPPT 100/30 sowie den Ladestand vom BMV-712 Smart. Dessen Batterieleistung ist das Delta: positiv beim Laden, negativ beim Entladen. Der geschätzte Verbrauch und das Delta stehen getrennt in Watt.
 - Auf der dunklen Startseite stehen der runde An/Aus-Schalter und der Ladestandring nebeneinander. Darunter folgen die Kacheln für Batterie-Delta, Solarleistung, Tagesertrag und Verbrauch.
-- Unter der Ladestandsanzeige steht **Ausschalten in**. Mit **OK** startet die einmalige Abschaltung nach der gewählten Dauer in Fünf-Minuten-Schritten. Nach der Abschaltung ist die Option wieder inaktiv.
+- Unter der Ladestandsanzeige steht **Timer**, solange keine einmalige Abschaltung geplant ist. Die Auswahl zeigt **Min** hinter der Zahl. **OK** startet die Abschaltung in der gewählten Dauer in Fünf-Minuten-Schritten. **Abbrechen** verwirft die Bearbeitung. Der Mülleimer löscht die geplante Abschaltung.
+- Der laufende Timer zeigt bei weniger als zehn Minuten auch Sekunden. Sobald die Zeit abgelaufen ist, steht **Wird abgeschaltet**. Nach der Abschaltung ist der Timer wieder inaktiv.
 - Unter **Einstellungen → Aktualisieren** sucht die Android-App im öffentlichen Repo `kirschkern/victron-schalter` nach dem neuesten GitHub Release. Sie lädt eine neuere APK und öffnet den Android-Installationsdialog.
 - Bei kurzen Bluetooth-Lücken zeigt die Startseite den letzten gültigen Messwert bis zu 30 Sekunden weiter. Neue gültige Messwerte ersetzen ihn sofort.
 - Unten auf der Startseite stehen 30 Tage Solarertrag einschließlich heute als Balken. Eine Linie markiert den Durchschnitt. Der Hinweis zur Verbrauchsschätzung entfällt.

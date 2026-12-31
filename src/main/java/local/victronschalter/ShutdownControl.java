@@ -5,20 +5,29 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.Settings;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.Locale;
 
 final class ShutdownControl extends LinearLayout {
     private static final int STEP_MINUTES = 5;
+    private static final long TEN_MINUTES = 10 * 60_000L;
     private final MainActivity activity;
     private final Button toggle;
+    private final ImageButton delete;
     private final LinearLayout editor;
     private final EditText minutes;
+    private int selectedMinutes = STEP_MINUTES;
     private final Runnable tick = this::refresh;
     private final SharedPreferences.OnSharedPreferenceChangeListener listener = (prefs, key) -> {
         if (TimerSchedule.SHUTDOWN_AT.equals(key)) refresh();
@@ -31,30 +40,54 @@ final class ShutdownControl extends LinearLayout {
         setGravity(Gravity.CENTER_HORIZONTAL);
         setPadding(0, activity.dp(4), 0, activity.dp(8));
 
-        toggle = button("Ausschalten in", () ->
-                editorVisibility(editorIsOpen() ? GONE : VISIBLE));
-        addView(toggle);
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setGravity(Gravity.CENTER);
+        toggle = button("Timer", this::toggleEditor);
+        actions.addView(toggle, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        delete = new ImageButton(activity, null, android.R.attr.borderlessButtonStyle);
+        delete.setImageResource(R.drawable.ic_delete);
+        delete.setScaleType(ImageView.ScaleType.CENTER);
+        delete.setPadding(0, 0, 0, 0);
+        delete.setContentDescription("Timer löschen");
+        delete.setVisibility(GONE);
+        delete.setOnClickListener(view -> deleteTimer());
+        actions.addView(delete, new LayoutParams(activity.dp(48), activity.dp(48)));
+        addView(actions, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         // Direkte Eingabe und Auswahl in Fünferschritten.
         editor = new LinearLayout(activity);
-        editor.setGravity(Gravity.CENTER);
+        editor.setOrientation(VERTICAL);
         editor.setVisibility(GONE);
+        LinearLayout input = new LinearLayout(activity);
+        input.setGravity(Gravity.CENTER);
         Button less = button("−", () -> step(-STEP_MINUTES));
         less.setContentDescription("Fünf Minuten weniger");
-        editor.addView(less);
+        input.addView(less);
 
         minutes = new EditText(activity);
         minutes.setSingleLine(true);
         minutes.setInputType(InputType.TYPE_CLASS_NUMBER);
-        minutes.setGravity(Gravity.CENTER);
-        minutes.setHint("Minuten");
-        minutes.setText(String.valueOf(STEP_MINUTES));
-        editor.addView(minutes, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        minutes.setFilters(new InputFilter[]{new InputFilter.LengthFilter(10)});
+        minutes.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        minutes.setMinimumWidth(activity.dp(58));
+        minutes.setId(generateViewId());
+        input.addView(minutes);
+
+        TextView unit = new TextView(activity);
+        unit.setText("Min");
+        unit.setLabelFor(minutes.getId());
+        input.addView(unit);
 
         Button more = button("+", () -> step(STEP_MINUTES));
         more.setContentDescription("Fünf Minuten mehr");
-        editor.addView(more);
-        editor.addView(button("OK", this::confirm));
+        input.addView(more);
+        editor.addView(input);
+
+        LinearLayout confirmation = new LinearLayout(activity);
+        confirmation.setGravity(Gravity.CENTER);
+        confirmation.addView(button("Abbrechen", this::closeEditor));
+        confirmation.addView(button("OK", this::confirm));
+        editor.addView(confirmation);
         addView(editor, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
     }
 
@@ -75,19 +108,34 @@ final class ShutdownControl extends LinearLayout {
     void refresh() {
         removeCallbacks(tick);
         long at = TimerSchedule.shutdownAt(activity);
+        delete.setVisibility(at == 0 ? GONE : VISIBLE);
         if (at == 0) {
-            toggle.setText("Ausschalten in");
+            toggle.setText("Timer");
         } else if (!TimerSchedule.canSchedule(activity)) {
-            toggle.setText("Ausschalten in · Alarmfreigabe fehlt");
+            toggle.setText("Alarmfreigabe fehlt");
         } else {
-            long remaining = at - System.currentTimeMillis();
-            if (remaining <= 0) {
-                toggle.setText("Abschaltung fällig");
-            } else {
-                toggle.setText("Ausschalten in " + ((remaining + 59_999) / 60_000) + " Min.");
-                if (isAttachedToWindow()) postDelayed(tick, (remaining - 1) % 60_000 + 1);
-            }
+            showCountdown(at - System.currentTimeMillis());
         }
+    }
+
+    private void showCountdown(long remaining) {
+        if (remaining <= 0) {
+            toggle.setText("Wird abgeschaltet");
+            return;
+        }
+
+        boolean showSeconds = remaining < TEN_MINUTES;
+        long interval = showSeconds ? 1000 : 60_000;
+        long count = (remaining - 1) / interval + 1;
+        String duration = showSeconds
+                ? String.format(Locale.GERMANY, "%02d:%02d", count / 60, count % 60)
+                : count + " Min.";
+        toggle.setText("Ausschalten in " + duration);
+
+        // Den Wechsel zur Sekundenanzeige auch genau an der Zehn-Minuten-Grenze einplanen.
+        long delay = (remaining - 1) % interval + 1;
+        if (!showSeconds) delay = Math.min(delay, remaining - TEN_MINUTES + 1);
+        if (isAttachedToWindow()) postDelayed(tick, delay);
     }
 
     private Button button(String text, Runnable action) {
@@ -98,16 +146,26 @@ final class ShutdownControl extends LinearLayout {
         return button;
     }
 
-    private boolean editorIsOpen() {
-        return editor.getVisibility() == VISIBLE;
+    private void toggleEditor() {
+        if (editor.getVisibility() == VISIBLE) {
+            closeEditor();
+            return;
+        }
+
+        minutes.setText(String.valueOf(selectedMinutes));
+        minutes.setError(null);
+        editor.setVisibility(VISIBLE);
     }
 
-    private void editorVisibility(int visibility) {
-        if (visibility == GONE) {
-            activity.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(minutes.getWindowToken(), 0);
-            minutes.clearFocus();
-        }
-        editor.setVisibility(visibility);
+    private void closeEditor() {
+        activity.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(minutes.getWindowToken(), 0);
+        minutes.clearFocus();
+        editor.setVisibility(GONE);
+    }
+
+    private void deleteTimer() {
+        if (TimerSchedule.cancelShutdown(activity)) closeEditor();
+        else Toast.makeText(activity, "Der Schaltvorgang läuft bereits.", Toast.LENGTH_SHORT).show();
     }
 
     private int enteredMinutes() {
@@ -146,6 +204,7 @@ final class ShutdownControl extends LinearLayout {
                     .show();
             return;
         }
-        editorVisibility(GONE);
+        selectedMinutes = duration;
+        closeEditor();
     }
 }
